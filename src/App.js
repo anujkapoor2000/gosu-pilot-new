@@ -504,7 +504,7 @@ export default function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          model: "claude-sonnet-4-20250514",
+          model: "claude-sonnet-4-6",
           max_tokens: 2000,
           system: SYSTEM_PROMPT,
           messages: apiMessages
@@ -514,7 +514,9 @@ export default function App() {
       var data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data?.error?.message || data?.error || "Request failed");
+        var apiErr = new Error(data?.error?.message || data?.error || "Request failed");
+        apiErr.status = res.status;
+        throw apiErr;
       }
 
       var replyText = data?.content?.find(function(block) {
@@ -529,9 +531,17 @@ export default function App() {
         role:"assistant", content:replyText, id:Date.now()+1, tokens:tokens
       }));
     } catch (err) {
+      var hint;
+      if (err.status === 401 || err.status === 403) {
+        hint = "Authentication failed. Check that `ANTHROPIC_API_KEY` is set correctly in your Vercel project:\n**Vercel Dashboard → Project → Settings → Environment Variables**\n\nThen redeploy.";
+      } else if (err.status === 404) {
+        hint = "The requested model was not found — it may have been retired or the ID is misspelled. Update the `model` in `src/App.js` to a current Claude model.";
+      } else {
+        hint = "See the error message above for details.";
+      }
       setMessages(newMessages.concat({
         role:"assistant",
-        content:"**API Error** — " + err.message + "\n\nCheck that `ANTHROPIC_API_KEY` is set in your Vercel project:\n**Vercel Dashboard → Project → Settings → Environment Variables**\n\nThen redeploy.",
+        content:"**API Error** — " + err.message + "\n\n" + hint,
         id:Date.now()+1
       }));
     }
@@ -647,7 +657,7 @@ export default function App() {
             <div style={{ width:7, height:7, borderRadius:"50%", background:SUCCESS,
               boxShadow:"0 0 6px "+SUCCESS }} />
             <span style={{ fontSize:11, color:"rgba(255,255,255,0.55)", fontFamily:MONO }}>
-              claude-sonnet-4 · Gosu-tuned
+              claude-sonnet-4.6 · Gosu-tuned
             </span>
           </div>
         </div>
